@@ -1,5 +1,5 @@
 <a href="">
-  <img src="https://media.githubusercontent.com/media/salsicha/CyberPhysics/main/icon.png"
+  <img src="https://media.githubusercontent.com/media/salsicha/CyberPhysics/main/icon.jpg"
     height="70" align="right" alt="CyberPhysics" />
 </a>
 
