@@ -9,7 +9,6 @@
 #   docker compose -f compositions/blackfly.yaml \
 #     -f systems/components/record-host-shutdown.yaml up
 
-version: "3.9"
 services:
   blackfly_autoconfigure_ip:
     env_file: [../systems/ros2/middleware.env]

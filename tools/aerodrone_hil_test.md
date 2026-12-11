@@ -1354,12 +1354,13 @@ Found and not changed (reported):
   not reach the internet, and its only DNS server is 8.8.8.8, so name
   resolution fails on the Pi (builds here used host entries over IPv6). A
   system setting, not changed.
-- **`tests/test_ros_open_file_limit.py`'s list of Jazzy images is stale:**
-  since the Zenoh migration the aerostack2 family (aerostack2, demnav,
-  wildnav, oak1) is Jazzy too, so the aircraft compositions' MAVROS,
-  DemNav, WildNav, Aerostack2 and OAK-1 services lack the open-file cap the
-  test means to enforce. Harmless on this Pi (Docker gives 1024 / 524288
-  already); the HIL layers set it on every ROS container.
+- **`tests/test_ros_open_file_limit.py`'s list of Jazzy images was stale**
+  (fixed in `8544d2a`): since the Zenoh migration the aerostack2 family
+  (aerostack2, demnav, wildnav, oak1) is Jazzy too, so the aircraft
+  compositions' MAVROS, DemNav, WildNav, Aerostack2 and OAK-1 services lacked
+  the open-file cap the test means to enforce. Harmless on this Pi (Docker
+  gives 1024 / 524288 already); the HIL layers and aircraft compositions now
+  set it on every ROS container.
 - **The fire scenario's person step failed all-local too** (fixed, section
   3): the detector read the standing person as a motorcycle from 30 m and
   a pedestrian from 18 m, and the tracker dropped it. That also showed the

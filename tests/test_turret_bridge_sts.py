@@ -877,9 +877,9 @@ def test_watchdog_holds_when_commands_stop(bridge, port, module):
     assert bridge.servos.state == 'active'
     with patch.object(module.time, 'monotonic', return_value=100.5):
         bridge._poll()
-    assert bridge.servos.state == 'holding'
-    assert port.servos[PAN].goal == 1900
-    assert bridge.actuator_ready()  # a new command resumes
+        assert bridge.servos.state == 'holding'
+        assert port.servos[PAN].goal == 1900
+        assert bridge.actuator_ready()  # a new command resumes
     assert bridge.last_error == ''
 
 
@@ -1200,9 +1200,9 @@ def test_bridge_watchdog_and_shutdown_make_the_launcher_safe(module, launcher_br
     launcher_port.servos[RACK].present = rack_steps(module, 0.03)
     with patch.object(module.time, 'monotonic', return_value=100.5):
         launcher_bridge._poll()
-    assert launcher_port.servos[TRIGGER].goal == 2048
-    assert launcher_port.servos[RACK].goal == rack_steps(module, 0.03)
-    launcher_bridge._joint_command(command4(0.1, 0.0, 0.038, 0.6))
+        assert launcher_port.servos[TRIGGER].goal == 2048
+        assert launcher_port.servos[RACK].goal == rack_steps(module, 0.03)
+        launcher_bridge._joint_command(command4(0.1, 0.0, 0.038, 0.6))
     assert launcher_bridge._send_stop()  # destroy_node's STOP
     assert launcher_port.servos[TRIGGER].goal == 2048
 

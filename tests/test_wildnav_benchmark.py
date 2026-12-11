@@ -56,9 +56,14 @@ def test_stills_are_the_simulators(benchmark, sensor_sim, tmp_path, east, north,
         orientation=NS(x=0.0, y=0.0, z=math.sin(yaw / 2), w=math.cos(yaw / 2)))))
     expected = sim._synthetic_satellite_image()
 
-    # The tile as the simulator reads it (its JPEG, in colour).
+    # The tile as the simulator reads it (its JPEG, in colour). Pass the yaw
+    # recovered from the odometry quaternion: at 90 deg, atan2 differs from
+    # math.radians(90) by 1 ULP, enough to tip OpenCV 5's warpAffine rounding
+    # by 1 LSB on an otherwise exact-0 rotation.
+    sim_yaw = sim._latest_yaw()
+    assert sim_yaw == pytest.approx(yaw)
     read = cv2.imread(str(tmp_path / f'17_{tile_x}_{tile_y}.jpg'), cv2.IMREAD_COLOR)
-    still = benchmark.gazebo_frame(read, pixel_x, pixel_y, yaw)
+    still = benchmark.gazebo_frame(read, pixel_x, pixel_y, sim_yaw)
     assert still.shape == expected.shape == (480, 640, 3)
     np.testing.assert_array_equal(still, expected)
 
