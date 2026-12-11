@@ -22,3 +22,4 @@ graphify-out/
 
 # Runtime caches written by tools (e.g. depthai crash dumps under .cache/depthai)
 .cache/
+.superqode/

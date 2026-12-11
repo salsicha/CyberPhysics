@@ -1,0 +1,38 @@
+# Safety-gated RAI mission bridge for CyberPhysics vehicles (Aerostack2, Nav2, SO-101).
+#
+# Runs RobotecAI RAI alongside the deterministic vehicle_mission_bridge.py gate
+# so natural-language mission plans respect geofence, altitude, speed, CBF
+# table-clearance, e-stop, and person-refusal invariants.
+#
+# Usage:
+#   docker compose -f compositions/rai_vehicles.yaml up
+
+services:
+  rai_configurator:
+    env_file: [../systems/ros2/middleware.env]
+    image: salsicha/cyberphysics:rai-${CYBERPHYSICS_TAG:-latest}
+    container_name: rai_vehicles_ui
+    network_mode: host
+    ipc: host
+    environment:
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
+      - DISPLAY=${DISPLAY:-:0}
+    volumes:
+      - /dev/shm:/dev/shm
+      - ../applications/rai/scripts:/workspace/scripts:ro
+      - ../applications/so101/scripts:/workspace/applications/so101/scripts:ro
+      - ../systems:/workspace/systems:ro
+
+  rai_vehicle_bridge:
+    env_file: [../systems/ros2/middleware.env]
+    image: salsicha/cyberphysics:rai-${CYBERPHYSICS_TAG:-latest}
+    container_name: rai_vehicle_bridge
+    network_mode: host
+    ipc: host
+    environment:
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
+    volumes:
+      - ../applications/rai/scripts:/workspace/scripts:ro
+      - ../applications/so101/scripts:/workspace/applications/so101/scripts:ro
+      - ../systems:/workspace/systems:ro
+    command: python3 /workspace/scripts/vehicle_mission_bridge.py

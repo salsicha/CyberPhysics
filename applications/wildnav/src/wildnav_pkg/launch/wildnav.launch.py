@@ -25,6 +25,7 @@ def generate_launch_description():
         ('max_tile_downloads_per_cycle', '8'),
         ('match_rate_hz', '0.2'),
         ('feature_backend', 'SIFT'),
+        ('matcher_model_path', ''),
         ('max_features', '1500'),
         ('ratio_threshold', '0.72'),
         ('min_matches', '16'),
@@ -42,6 +43,7 @@ def generate_launch_description():
         ('match_stop_confidence', '0.0'),
         ('opencv_threads', '-1'),
         ('memory_cache_tiles', '256'),
+        ('sim_clock_topic', '/clock'),
         ('navigation_output_topic', '/navigation/odometry'),
         ('minimum_demnav_confidence', '0.35'),
         ('minimum_wildnav_confidence', '0.20'),
@@ -88,6 +90,7 @@ def generate_launch_description():
                 values['max_tile_downloads_per_cycle'],
             'match_rate_hz': values['match_rate_hz'],
             'feature_backend': values['feature_backend'],
+            'matcher_model_path': values['matcher_model_path'],
             'max_features': values['max_features'],
             'ratio_threshold': values['ratio_threshold'],
             'min_matches': values['min_matches'],
@@ -106,6 +109,7 @@ def generate_launch_description():
             'match_stop_confidence': values['match_stop_confidence'],
             'opencv_threads': values['opencv_threads'],
             'memory_cache_tiles': values['memory_cache_tiles'],
+            'sim_clock_topic': values['sim_clock_topic'],
         }],
     )
     fusion = Node(
@@ -122,6 +126,7 @@ def generate_launch_description():
             'minimum_wildnav_confidence':
                 values['minimum_wildnav_confidence'],
             'correction_timeout_s': values['correction_timeout_s'],
+            'sim_clock_topic': values['sim_clock_topic'],
         }],
     )
     return LaunchDescription(declarations + [wildnav, fusion])

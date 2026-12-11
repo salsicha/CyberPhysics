@@ -1,0 +1,53 @@
+# Submarine (BlueROV2 / ArduSub) companion-in-the-loop overlay for BlueOS Pi 5.
+#
+# Layers over compositions/submarine_hardware.yaml on the Raspberry Pi 5 so the
+# Pi runs submarine_bridge, submarine_message_rates, and rosbridge against either
+# the workstation's ArduSub SITL (tcp://<workstation>:5760) or the bench
+# Navigator's live ArduSub 4.7.1 router (tcp://127.0.0.1:5777).
+#
+# Usage:
+#   docker compose -f compositions/submarine_hardware.yaml -f tools/submarine_hil_pi.yaml up -d
+
+x-nofile: &nofile
+  nofile:
+    soft: 1024
+    hard: 524288
+
+services:
+  submarine_hil_router:
+    env_file: [../systems/ros2/middleware.env]
+    image: salsicha/cyberphysics:submarine-${CYBERPHYSICS_TAG:-arm64}
+    container_name: hil_submarine_router
+    network_mode: host
+    stop_signal: SIGINT
+    ulimits: *nofile
+    environment:
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-69}
+      - ZENOH_CONFIG_OVERRIDE=listen/endpoints=["tcp/127.0.0.1:${SUB_HIL_ZENOH_PORT:-7469}"];connect/endpoints=["tcp/${HIL_SIM_HOST:-10.0.0.18}:${SUB_HIL_ZENOH_PORT:-7469}"];scouting/multicast/enabled=false
+    command: ros2 run rmw_zenoh_cpp rmw_zenohd
+
+  submarine_mavros:
+    container_name: hil_submarine_mavros
+    ulimits: *nofile
+    depends_on: [submarine_hil_router]
+    environment:
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-69}
+      - BLUEOS_FCU_URL=${BLUEOS_FCU_URL:-tcp://127.0.0.1:5777}
+
+  submarine_bridge:
+    container_name: hil_submarine_bridge
+    ulimits: *nofile
+    environment:
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-69}
+
+  submarine_message_rates:
+    container_name: hil_submarine_message_rates
+    ulimits: *nofile
+    environment:
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-69}
+
+  submarine_rosbridge:
+    container_name: hil_submarine_rosbridge
+    ulimits: *nofile
+    environment:
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-69}

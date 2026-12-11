@@ -37,5 +37,6 @@ def load_script(path, name):
     """Import a standalone script (not part of a package) by path."""
     spec = importlib.util.spec_from_file_location(name, str(path))
     module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
     spec.loader.exec_module(module)
     return module

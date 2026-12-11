@@ -50,6 +50,7 @@ def generate_launch_description():
         ('min_metric_depth_m', '0.2',                  'Minimum valid metric depth'),
         ('max_metric_depth_m', '500.0',                'Maximum valid metric depth'),
         ('max_attitude_deg', '20.0',                   'Skip matching when |roll| or |pitch| exceeds this (0 disables)'),
+        ('sim_clock_topic', '/clock',                  'Simulation clock topic (empty disables /clock subscription for wall-time hosts)'),
     ]
 
     declare_args = [

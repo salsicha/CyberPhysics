@@ -1,0 +1,23 @@
+# Unified Multi-Vehicle Ground Station Fleet Dashboard (NiceGUI over Zenoh).
+#
+# Serves the fleet status, alerts, and global/per-vehicle e-stop web UI on
+# http://localhost:${FLEET_UI_PORT:-8090} for all vehicles bridged onto the
+# ground station's Wi-Fi HaLow subnet (hardware/ground_station.md).
+#
+# Usage:
+#   docker compose -f compositions/fleet_dashboard.yaml up
+
+services:
+  fleet_dashboard:
+    env_file: [../systems/ros2/middleware.env]
+    image: salsicha/cyberphysics:nicegui-${CYBERPHYSICS_TAG:-latest}
+    container_name: fleet_dashboard
+    network_mode: host
+    ipc: host
+    restart: unless-stopped
+    environment:
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
+      - FLEET_UI_PORT=${FLEET_UI_PORT:-8090}
+    volumes:
+      - ../applications/nicegui/scripts:/workspace/scripts:ro
+    command: python3 /workspace/scripts/fleet_dashboard.py

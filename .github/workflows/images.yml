@@ -59,7 +59,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 330
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       # Base image pulls go through mirror.gcr.io to avoid Docker Hub's
       # anonymous rate limit; a failure here skips every build in the job
@@ -86,7 +86,7 @@ jobs:
           echo "key=lfs-blackfly-$(sha256sum <<< "$oids" | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - name: Restore LFS cache
         id: lfs-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: .git/lfs/objects
           key: ${{ steps.lfs.outputs.key }}
@@ -95,7 +95,7 @@ jobs:
         run: git lfs pull --include='applications/blackfly/files/*amd64*'
       - name: Save LFS cache
         if: steps.lfs-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: .git/lfs/objects
           key: ${{ steps.lfs.outputs.key }}
@@ -140,7 +140,7 @@ jobs:
           docker rm "$id"
       - name: Upload embedded firmware and protocol measurements
         if: ${{ !cancelled() && steps.embedded.outcome == 'success' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: embedded-zenoh
           path: |
@@ -235,7 +235,7 @@ jobs:
     env:
       PLATFORM: ${{ matrix.platform }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       # Base image pulls go through mirror.gcr.io to avoid Docker Hub's
       # anonymous rate limit; a failure here skips every build in the job
@@ -262,7 +262,7 @@ jobs:
           echo "key=lfs-oak1-$(sha256sum <<< "$oids" | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - name: Restore LFS cache
         id: lfs-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: .git/lfs/objects
           key: ${{ steps.lfs.outputs.key }}
@@ -271,7 +271,7 @@ jobs:
         run: git lfs pull --include='applications/oak1/**'
       - name: Save LFS cache
         if: steps.lfs-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: .git/lfs/objects
           key: ${{ steps.lfs.outputs.key }}
@@ -317,7 +317,7 @@ jobs:
     env:
       PLATFORM: arm64
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Use Google's Docker Hub mirror
         run: .github/workflows/scripts/use_docker_hub_mirror.sh
@@ -357,7 +357,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       # Base image pulls go through mirror.gcr.io to avoid Docker Hub's
       # anonymous rate limit; a failure here skips every build in the job
@@ -446,7 +446,7 @@ jobs:
     env:
       PLATFORM: arm64
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Use Google's Docker Hub mirror
         run: .github/workflows/scripts/use_docker_hub_mirror.sh
       - name: Free runner disk

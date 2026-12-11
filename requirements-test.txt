@@ -1,0 +1,10 @@
+# Pinned Python unit-test dependencies for CI and local non-ROS test runs.
+# Keep opencv-python-headless on 4.x to match container images and avoid silent
+# major-version behavior shifts (e.g. OpenCV 5.x warpAffine rounding).
+numpy==2.2.6
+opencv-python-headless==4.11.0.86
+pytest==8.3.5
+pyyaml==6.0.2
+msgpack==1.1.0
+msgpack-numpy==0.4.8
+pyzmq==26.4.0

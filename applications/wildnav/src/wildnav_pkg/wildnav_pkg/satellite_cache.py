@@ -37,10 +37,52 @@ def ground_resolution_m(lat, zoom):
     return 156543.03392804097 * math.cos(math.radians(lat)) / (2 ** zoom)
 
 
+class _OnnxKeypointDetector:
+    """Pluggable ONNX keypoint extractor (e.g. SuperPoint or ALIKED).
+
+    Expects an ONNX model taking a float32 ``[1, 1, H, W]`` grayscale image in
+    ``[0, 1]`` and returning ``(keypoints [1, N, 2], descriptors [1, N, D])`` (or
+    ``[N, 2]`` / ``[N, D]``). When ``onnxruntime`` is unavailable or the model
+    cannot be loaded, raises ``RuntimeError`` with an explicit setup message.
+    """
+
+    def __init__(self, model_path, max_features=1500):
+        if not model_path or not os.path.exists(model_path):
+            raise ValueError(
+                'ONNX_LIGHTGLUE backend requires an existing matcher_model_path')
+        try:
+            import onnxruntime as ort
+        except ImportError as exc:
+            raise RuntimeError(
+                'ONNX_LIGHTGLUE backend requires onnxruntime') from exc
+        self.session = ort.InferenceSession(
+            model_path, providers=['CPUExecutionProvider'])
+        self.input_name = self.session.get_inputs()[0].name
+        self.max_features = int(max_features)
+
+    def detect_and_compute_arrays(self, image):
+        tensor = image.astype(np.float32) / 255.0
+        tensor = tensor[np.newaxis, np.newaxis, :, :]
+        outputs = self.session.run(None, {self.input_name: tensor})
+        points = np.asarray(outputs[0], dtype=np.float32)
+        descriptors = np.asarray(outputs[1], dtype=np.float32)
+        if points.ndim == 3:
+            points = points[0]
+        if descriptors.ndim == 3:
+            descriptors = descriptors[0]
+        if len(points) > self.max_features:
+            points = points[:self.max_features]
+            descriptors = descriptors[:self.max_features]
+        if len(points) == 0:
+            return np.empty((0, 2), np.float32), None
+        return points, descriptors
+
+
 class SatelliteTileCache:
     def __init__(self, cache_dir, url_template, zoom, feature_backend='SIFT',
                  max_features=1500, request_timeout=5.0,
-                 origin_lat=0.0, origin_lon=0.0, memory_tiles=256):
+                 origin_lat=0.0, origin_lon=0.0, memory_tiles=256,
+                 matcher_model_path=''):
         self.cache_dir = cache_dir
         self.url_template = url_template
         self.zoom = zoom
@@ -49,6 +91,7 @@ class SatelliteTileCache:
         self.request_timeout = request_timeout
         self.origin_lat = float(origin_lat)
         self.origin_lon = float(origin_lon)
+        self.matcher_model_path = str(matcher_model_path or '')
         self.synthetic = str(url_template).startswith('synthetic://')
         self.failed_until = {}
         # Tile features already loaded, most recently used last: every
@@ -58,6 +101,7 @@ class SatelliteTileCache:
         self.memory_tiles = max(0, int(memory_tiles))
         self._memory = OrderedDict()
         os.makedirs(cache_dir, exist_ok=True)
+        self._onnx_detector = None
 
         if self.feature_backend == 'SIFT':
             self.detector = cv2.SIFT_create(nfeatures=max_features)
@@ -65,6 +109,14 @@ class SatelliteTileCache:
         elif self.feature_backend == 'ORB':
             self.detector = cv2.ORB_create(nfeatures=max_features)
             self.norm = cv2.NORM_HAMMING
+        elif self.feature_backend == 'AKAZE':
+            self.detector = cv2.AKAZE_create()
+            self.norm = cv2.NORM_HAMMING
+        elif self.feature_backend == 'ONNX_LIGHTGLUE':
+            self.detector = None
+            self._onnx_detector = _OnnxKeypointDetector(
+                self.matcher_model_path, max_features=max_features)
+            self.norm = cv2.NORM_L2
         else:
             raise ValueError(
                 f'Unsupported feature backend: {self.feature_backend}')
@@ -127,10 +179,9 @@ class SatelliteTileCache:
             except (OSError, KeyError, ValueError):
                 pass
 
-        keypoints, descriptors = self.detector.detectAndCompute(image, None)
-        if descriptors is None or len(keypoints) < 4:
+        points, descriptors = self.describe(image)
+        if descriptors is None or len(points) < 4:
             return None
-        points = np.asarray([kp.pt for kp in keypoints], dtype=np.float32)
         np.savez_compressed(
             feature_path, points=points, descriptors=descriptors)
         return self._remember(stem, (points, descriptors, image.shape))
@@ -144,9 +195,16 @@ class SatelliteTileCache:
         return features
 
     def describe(self, image):
+        if self._onnx_detector is not None:
+            return self._onnx_detector.detect_and_compute_arrays(image)
         keypoints, descriptors = self.detector.detectAndCompute(image, None)
         if descriptors is None:
             return np.empty((0, 2), np.float32), None
+        if len(keypoints) > self.max_features:
+            order = np.argsort(
+                [-kp.response for kp in keypoints])[:self.max_features]
+            keypoints = [keypoints[i] for i in order]
+            descriptors = descriptors[order]
         points = np.asarray([kp.pt for kp in keypoints], dtype=np.float32)
         return points, descriptors
 

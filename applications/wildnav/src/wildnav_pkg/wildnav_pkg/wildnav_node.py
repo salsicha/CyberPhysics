@@ -147,6 +147,7 @@ class WildNavNode(Node):
             'max_tile_downloads_per_cycle': 8,
             'match_rate_hz': 0.2,
             'feature_backend': 'SIFT',
+            'matcher_model_path': '',
             'max_features': 1500,
             'ratio_threshold': 0.72,
             'min_matches': 16,
@@ -232,7 +233,8 @@ class WildNavNode(Node):
             float(self.get_parameter('request_timeout_s').value),
             initial_lat,
             initial_lon,
-            int(self.get_parameter('memory_cache_tiles').value))
+            int(self.get_parameter('memory_cache_tiles').value),
+            self.get_parameter('matcher_model_path').value)
 
         self.create_subscription(
             Image, self.get_parameter('image_topic').value,

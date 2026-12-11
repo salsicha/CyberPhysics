@@ -9,12 +9,12 @@ jobs:
   python-tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: Install test dependencies
-        run: pip install numpy opencv-python-headless pytest pyyaml msgpack msgpack-numpy pyzmq
+        run: pip install -r requirements-test.txt
       - name: Install synthetic_world
         run: pip install ./applications/aerostack2/synthetic_world
       - name: Run unit tests
@@ -40,8 +40,8 @@ jobs:
   printable-parts:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
           cache: pip
@@ -56,7 +56,7 @@ jobs:
         run: python tools/build_printable_parts.py --out printable-parts
       - name: Upload the printable parts
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: printable-parts
           path: printable-parts/
@@ -68,8 +68,8 @@ jobs:
       # Vendored third-party code is not linted
       VENDORED: applications/whereami/whereami,applications/blackfly/src,applications/vinsmono/vins_mono_ros2
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: Install linters
@@ -93,7 +93,7 @@ jobs:
   compose-config:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Validate every composition renders
         run: |
           set -e
@@ -121,7 +121,7 @@ jobs:
   vinsmono-runtime:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       # Only the VINS sources' LFS objects (BRIEF vocabulary, masks), not the
       # whole repository's LFS store
       - name: Fetch VINS-Mono LFS objects
@@ -149,8 +149,8 @@ jobs:
   ardupilot-params:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: Install upstream metadata generator dependency

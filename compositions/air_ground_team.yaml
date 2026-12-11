@@ -1,0 +1,56 @@
+# Air-Ground Multi-Robot Teaming stack (Aerodrone + RACECAR Turret over Zenoh).
+#
+# Runs a shared Zenoh router, the air-to-ground target handoff bridge
+# (translating Aerodrone geolocated targets into Nav2 standoff pursuit goals
+# and turret hints with deterministic person/geofence/e-stop safety gates),
+# and the unified multi-vehicle Fleet Dashboard on port 8090.
+#
+# Usage:
+#   docker compose -f compositions/air_ground_team.yaml up
+
+services:
+  team_zenoh_router:
+    env_file: [../systems/ros2/middleware.env]
+    image: salsicha/cyberphysics:ros2-${CYBERPHYSICS_TAG:-latest}
+    container_name: team_zenoh_router
+    network_mode: host
+    stop_signal: SIGINT
+    environment:
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
+      - ZENOH_CONFIG_OVERRIDE=listen/endpoints=["tcp/0.0.0.0:${TEAM_ZENOH_PORT:-7447}"]
+    command: ros2 run rmw_zenoh_cpp rmw_zenohd
+
+  air_ground_handoff:
+    env_file: [../systems/ros2/middleware.env]
+    image: salsicha/cyberphysics:aerostack2-${CYBERPHYSICS_TAG:-latest}
+    container_name: air_ground_handoff
+    network_mode: host
+    ipc: host
+    restart: unless-stopped
+    depends_on:
+      - team_zenoh_router
+    environment:
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
+      - INITIAL_LAT=${INITIAL_LAT:-37.9234}
+      - INITIAL_LON=${INITIAL_LON:--122.5967}
+      - TEAM_STANDOFF_M=${TEAM_STANDOFF_M:-4.0}
+      - TEAM_GEOFENCE_M=${TEAM_GEOFENCE_M:-150.0}
+    volumes:
+      - ../applications/aerostack2/scripts:/workspace/applications/aerostack2/scripts:ro
+    command: python3 /workspace/applications/aerostack2/scripts/air_ground_handoff.py
+
+  fleet_dashboard:
+    env_file: [../systems/ros2/middleware.env]
+    image: salsicha/cyberphysics:nicegui-${CYBERPHYSICS_TAG:-latest}
+    container_name: team_fleet_dashboard
+    network_mode: host
+    ipc: host
+    restart: unless-stopped
+    depends_on:
+      - team_zenoh_router
+    environment:
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
+      - FLEET_UI_PORT=${FLEET_UI_PORT:-8090}
+    volumes:
+      - ../applications/nicegui/scripts:/workspace/scripts:ro
+    command: python3 /workspace/scripts/fleet_dashboard.py

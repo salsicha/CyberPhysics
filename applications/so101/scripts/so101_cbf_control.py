@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Joint-limit safety filter for the SO-101 simulation interface."""
+"""Joint-limit and table-clearance CBF safety filter for the SO-101 arm."""
 
 import numpy as np
 import rclpy
@@ -8,7 +8,8 @@ from rclpy.node import Node
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64MultiArray
 
-from so101_common import JOINT_LIMITS, JOINT_NAMES
+from cbf_safety_filter import CBFSafetyFilter
+from so101_common import JOINT_NAMES
 
 
 class SO101CBFController(Node):
@@ -17,6 +18,8 @@ class SO101CBFController(Node):
         self.declare_parameter("kp", 2.0)
         self.declare_parameter("control_rate", 50.0)
         self.declare_parameter("safety_margin", 0.02)
+        self.declare_parameter("table_clearance_m", 0.02)
+        self.declare_parameter("cbf_alpha", 0.5)
         self.declare_parameter("goal", [0.0] * len(JOINT_NAMES))
 
         self.kp = float(self.get_parameter("kp").value)
@@ -26,6 +29,12 @@ class SO101CBFController(Node):
         if self.q_des.shape != (len(JOINT_NAMES),) or not np.all(np.isfinite(self.q_des)):
             raise ValueError("goal must contain six finite joint positions")
 
+        self.cbf = CBFSafetyFilter(
+            table_clearance_m=float(self.get_parameter("table_clearance_m").value),
+            joint_margin_rad=self.margin,
+            alpha=float(self.get_parameter("cbf_alpha").value),
+            max_step_dt_s=1.0 / self.rate,
+        )
         self.q = np.zeros(len(JOINT_NAMES))
         self.state_received = False
         self.command_pub = self.create_publisher(
@@ -35,7 +44,7 @@ class SO101CBFController(Node):
             JointState, "/joint_states", self._joint_callback, 10
         )
         self.timer = self.create_timer(1.0 / self.rate, self._control_step)
-        self.get_logger().info("SO-101 joint-limit controller initialized")
+        self.get_logger().info("SO-101 table-clearance CBF controller initialized")
 
     def _joint_callback(self, msg):
         positions = dict(zip(msg.name, msg.position))
@@ -51,25 +60,32 @@ class SO101CBFController(Node):
         self.q = q
         self.state_received = True
 
+    def _get_cbf(self):
+        cbf = getattr(self, "cbf", None)
+        if cbf is None:
+            cbf = CBFSafetyFilter(
+                joint_margin_rad=self.margin,
+                max_step_dt_s=1.0 / self.rate,
+            )
+            self.cbf = cbf
+        return cbf
+
     def _control_step(self):
         if not self.state_received:
             return
 
         velocity = -self.kp * (self.q - self.q_des)
         target = self.q + velocity / self.rate
-        # Keep the next command inside a shrunken safe set. The gripper margin
-        # is scaled because its range is linear and much smaller than a radian.
-        margins = np.full(len(JOINT_NAMES), self.margin)
-        margins[-1] = min(self.margin, 0.002)
-        lower = JOINT_LIMITS[:, 0] + margins
-        upper = JOINT_LIMITS[:, 1] - margins
-        target = np.clip(target, lower, upper)
         if not np.all(np.isfinite(target)):
+            self.get_logger().error("Dropping non-finite SO-101 joint command")
+            return
+        result = self._get_cbf().filter_command(target, self.q)
+        if not np.all(np.isfinite(result.command)):
             self.get_logger().error("Dropping non-finite SO-101 joint command")
             return
 
         message = Float64MultiArray()
-        message.data = target.tolist()
+        message.data = result.command.tolist()
         self.command_pub.publish(message)
 
 

@@ -1,0 +1,34 @@
+# Wi-Fi HaLow link-impairment compose overlay (tools/halow_netem.py).
+#
+# Layer onto a simulation or HIL stack to shape traffic toward a peer IP with
+# realistic sub-GHz HaLowLink 2 bandwidth, jitter, and packet-loss profiles
+# (close, medium, edge, stall). Cleans up its root qdisc on SIGINT/SIGTERM.
+#
+# Usage:
+#   HALOW_INTERFACE=eth0 HALOW_TARGET_IP=10.0.0.2 HALOW_PROFILE=medium \
+#     docker compose -f tools/halow_link_sim.yaml up
+
+services:
+  halow_link_shaper:
+    image: salsicha/cyberphysics:ros2-${CYBERPHYSICS_TAG:-latest}
+    container_name: halow_link_shaper
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+    environment:
+      - HALOW_INTERFACE=${HALOW_INTERFACE:-lo}
+      - HALOW_PROFILE=${HALOW_PROFILE:-medium}
+      - HALOW_TARGET_IP=${HALOW_TARGET_IP:-}
+      - HALOW_DRY_RUN=${HALOW_DRY_RUN:-1}
+    volumes:
+      - ../tools/halow_netem.py:/workspace/tools/halow_netem.py:ro
+    command:
+      - bash
+      - -c
+      - >-
+        DRY_ARG=""; [ "$${HALOW_DRY_RUN:-1}" = "1" ] && DRY_ARG="--dry-run";
+        TARGET_ARG=""; [ -n "$${HALOW_TARGET_IP:-}" ] && TARGET_ARG="--target-ip $$HALOW_TARGET_IP";
+        cleanup() { python3 /workspace/tools/halow_netem.py clear --interface "$$HALOW_INTERFACE" $$DRY_ARG || true; };
+        trap cleanup INT TERM EXIT;
+        python3 /workspace/tools/halow_netem.py apply --interface "$$HALOW_INTERFACE" --profile "$$HALOW_PROFILE" $$TARGET_ARG $$DRY_ARG;
+        sleep infinity

@@ -1,0 +1,348 @@
+# Cross-platform simulation readiness matrix (TODO.md deliverable #1).
+#
+# Maps every supported CyberPhysics platform's simulated ROS 2 sensor and
+# actuator topics to its physical hardware entry in hardware/<platform>.md,
+# nominal update rate, frame_id, calibration source, and noise/dropout models.
+schema_version: 1
+
+platforms:
+  racecarneo:
+    hardware_doc: hardware/racecarneo.md
+    composition: compositions/racecarneo.yaml
+    hardware_composition: compositions/racecarneo_hardware.yaml
+    sensors:
+      - name: forward_rgb
+        topic: /camera/color/image_raw
+        camera_info_topic: /camera/color/camera_info
+        msg_type: sensor_msgs/msg/Image
+        frame_id: camera_color_optical_frame
+        rate_hz: 30.0
+        noise_model: lens_distortion_exposure_blur
+        dropout_model: frame_drop_5pct
+        calibration_source: systems/racecarneo/config/camera_info.yaml
+        hardware_item: RealSense D435i RGB
+      - name: depth_anything
+        topic: /depth_anything/depth/image
+        msg_type: sensor_msgs/msg/Image
+        frame_id: camera_color_optical_frame
+        rate_hz: 15.0
+        noise_model: scale_bias_and_edge_noise
+        dropout_model: stale_depth_timeout
+        calibration_source: systems/racecarneo/config/camera_info.yaml
+        hardware_item: RealSense D435i stereo depth / Depth Anything V2
+      - name: lidar_2d
+        topic: /scan
+        msg_type: sensor_msgs/msg/LaserScan
+        frame_id: laser
+        rate_hz: 10.0
+        noise_model: range_gaussian_15mm_missing_returns
+        dropout_model: packet_drop_2pct
+        calibration_source: systems/racecarneo/urdf/racecarneo.urdf.xacro
+        hardware_item: 2D spinning lidar
+      - name: imu
+        topic: /imu/data_raw
+        msg_type: sensor_msgs/msg/Imu
+        frame_id: imu_link
+        rate_hz: 100.0
+        noise_model: gyro_accel_bias_vibration
+        dropout_model: timestamp_skew_15ms
+        calibration_source: systems/racecarneo/config/imu.yaml
+        hardware_item: RealSense D435i / VESC IMU
+    actuators:
+      - name: ackermann_drive
+        topic: /ackermann_cmd
+        msg_type: ackermann_msgs/msg/AckermannDriveStamped
+        frame_id: base_link
+        rate_hz: 20.0
+        model: steering_servo_lag_and_vesc_saturation
+        hardware_item: VESC motor controller + steering servo
+
+  so101:
+    hardware_doc: hardware/so101.md
+    composition: compositions/so101_groot_isaac.yaml
+    hardware_composition: compositions/so101_hardware.yaml
+    sensors:
+      - name: joint_states
+        topic: /joint_states
+        msg_type: sensor_msgs/msg/JointState
+        frame_id: base_link
+        rate_hz: 50.0
+        noise_model: sts3215_quantization_and_backlash
+        dropout_model: bus_timeout
+        calibration_source: systems/so101/config/joint_limits.json
+        hardware_item: 6x Feetech STS3215 bus servos
+      - name: tabletop_rgb
+        topic: /so101/camera/image_raw
+        camera_info_topic: /so101/camera/camera_info
+        msg_type: sensor_msgs/msg/Image
+        frame_id: groot_camera_rgb_optical_frame
+        rate_hz: 30.0
+        noise_model: exposure_and_lighting_randomization
+        dropout_model: occlusion_and_frame_drop
+        calibration_source: systems/so101/scenarios/picking_table.json
+        hardware_item: RealSense D435i RGB
+      - name: tabletop_depth
+        topic: /so101/camera/depth/image_rect_raw
+        camera_info_topic: /so101/camera/depth/camera_info
+        msg_type: sensor_msgs/msg/Image
+        frame_id: groot_camera_depth_optical_frame
+        rate_hz: 30.0
+        noise_model: stereo_holes_and_multipath
+        dropout_model: close_range_invalid_depth
+        calibration_source: systems/so101/scenarios/picking_table.json
+        hardware_item: RealSense D435i depth
+    actuators:
+      - name: joint_commands
+        topic: /so101/joint_commands
+        msg_type: std_msgs/msg/Float64MultiArray
+        frame_id: base_link
+        rate_hz: 20.0
+        model: cbf_table_clearance_and_velocity_clamp
+        hardware_item: SO-101 6-DOF STS3215 servo chain
+
+  aerodrone:
+    hardware_doc: hardware/aerodrone.md
+    composition: compositions/aerostack2_sim.yaml
+    hardware_composition: compositions/aerodrone_hardware.yaml
+    sensors:
+      - name: gps
+        topic: /drone0/sensor_measurements/gps
+        msg_type: sensor_msgs/msg/NavSatFix
+        frame_id: map
+        rate_hz: 5.0
+        noise_model: multipath_and_degraded_covariance
+        dropout_model: gps_denied_150s_window
+        calibration_source: systems/aerodrone/config/topics.env
+        hardware_item: ArduPilot GPS 1 (UBX)
+      - name: odometry
+        topic: /drone0/sensor_measurements/odom
+        msg_type: nav_msgs/msg/Odometry
+        frame_id: odom
+        rate_hz: 50.0
+        noise_model: ekf3_imu_baro_drift
+        dropout_model: mavros_timesync_jitter
+        calibration_source: systems/aerodrone/config/topics.env
+        hardware_item: BlueOS Navigator EKF3
+      - name: oak1_highres
+        topic: /oak1/image_highres
+        camera_info_topic: /oak1/image_highres/camera_info
+        msg_type: sensor_msgs/msg/Image
+        frame_id: oak1_optical_frame
+        rate_hz: 0.5
+        noise_model: nadir_projection_and_shadow
+        dropout_model: halow_link_stall
+        calibration_source: applications/oak1/README.md
+        hardware_item: Luxonis OAK-1 1280x720 triggered stills
+      - name: oak1_relative_depth
+        topic: /oak1/relative_depth
+        camera_info_topic: /oak1/camera_info
+        msg_type: sensor_msgs/msg/Image
+        frame_id: oak1_optical_frame
+        rate_hz: 4.6
+        noise_model: megadepth_affine_scale_ambiguity
+        dropout_model: tracking_rate_share_2p9hz
+        calibration_source: applications/oak1/README.md
+        hardware_item: Luxonis OAK-1 Myriad X MegaDepth
+      - name: rangefinder
+        topic: /aerodrone/rangefinder
+        msg_type: sensor_msgs/msg/Range
+        frame_id: rangefinder_link
+        rate_hz: 100.0
+        noise_model: terrain_slope_and_12m_saturation
+        dropout_model: out_of_range_inf
+        calibration_source: systems/aerodrone/config/topics.env
+        hardware_item: Benewake TFmini-S lidar
+    actuators:
+      - name: flight_controller
+        topic: /navigation/odometry
+        msg_type: nav_msgs/msg/Odometry
+        frame_id: map
+        rate_hz: 20.0
+        model: ardupilot_ekf3_gps_input_source_set_2
+        hardware_item: BlueOS Navigator + ArduCopter
+
+  turret:
+    hardware_doc: hardware/turret.md
+    composition: compositions/turret_sim.yaml
+    hardware_composition: compositions/turret_hardware.yaml
+    sensors:
+      - name: turret_rgb
+        topic: /turret/camera/image_raw
+        camera_info_topic: /turret/camera/camera_info
+        msg_type: sensor_msgs/msg/Image
+        frame_id: turret_camera_optical_frame
+        rate_hz: 15.0
+        noise_model: low_light_glare_motion_blur
+        dropout_model: camera_frame_drop
+        calibration_source: systems/racecar_turret/interfaces.md
+        hardware_item: Turret USB camera
+      - name: turret_joint_states
+        topic: /joint_states
+        msg_type: sensor_msgs/msg/JointState
+        frame_id: turret_base_link
+        rate_hz: 25.0
+        noise_model: st3215_12bit_quantization
+        dropout_model: servo_bus_timeout
+        calibration_source: applications/pantiltros/README.md
+        hardware_item: Feetech ST3215 pan/tilt + launcher servos
+    actuators:
+      - name: turret_joint_commands
+        topic: /pan_tilt_cmd
+        msg_type: sensor_msgs/msg/JointState
+        frame_id: turret_base_link
+        rate_hz: 25.0
+        model: st3215_velocity_limit_watchdog_estop
+        hardware_item: PanTiltROS ST3215 servo chain
+
+  racecar_turret:
+    hardware_doc: hardware/racecar_turret.md
+    composition: compositions/racecar_turret_isaac.yaml
+    hardware_composition: compositions/racecar_turret_hardware.yaml
+    sensors:
+      - name: forward_rgb
+        topic: /camera/color/image_raw
+        camera_info_topic: /camera/color/camera_info
+        msg_type: sensor_msgs/msg/Image
+        frame_id: camera_color_optical_frame
+        rate_hz: 30.0
+        noise_model: lens_distortion_exposure
+        dropout_model: frame_drop_5pct
+        calibration_source: systems/racecar_turret/interfaces.md
+        hardware_item: RealSense D435i on RACECAR Neo
+      - name: turret_rgb
+        topic: /turret/camera/image_raw
+        camera_info_topic: /turret/camera/camera_info
+        msg_type: sensor_msgs/msg/Image
+        frame_id: turret_camera_optical_frame
+        rate_hz: 15.0
+        noise_model: vibration_from_chassis_motion
+        dropout_model: camera_frame_drop
+        calibration_source: systems/racecar_turret/interfaces.md
+        hardware_item: Turret USB camera on raised plate
+    actuators:
+      - name: combined_ackermann_and_turret
+        topic: /ackermann_cmd
+        msg_type: ackermann_msgs/msg/AckermannDriveStamped
+        frame_id: base_link
+        rate_hz: 20.0
+        model: moving_base_feedforward_and_estop_relay
+        hardware_item: RACECAR Neo VESC + Jetson header UART ST3215 bus
+
+  airplane:
+    hardware_doc: hardware/airplane.md
+    composition: compositions/airplane_sim.yaml
+    hardware_composition: compositions/airplane_hardware.yaml
+    sensors:
+      - name: gps
+        topic: /plane0/sensor_measurements/gps
+        msg_type: sensor_msgs/msg/NavSatFix
+        frame_id: airplane/map
+        rate_hz: 5.0
+        noise_model: gps_denied_fixed_wing
+        dropout_model: gps_dropout
+        calibration_source: systems/airplane/config/blueos.env
+        hardware_item: ArduPlane GPS
+      - name: downward_rgb
+        topic: /airplane/downward/image_highres
+        msg_type: sensor_msgs/msg/Image
+        frame_id: airplane/base_link
+        rate_hz: 0.5
+        noise_model: banked_turn_roll_projection
+        dropout_model: frame_drop
+        calibration_source: systems/airplane/config/blueos.env
+        hardware_item: Downward OAK-1
+    actuators:
+      - name: arduplane_guidance
+        topic: /airplane/navigation/odometry
+        msg_type: nav_msgs/msg/Odometry
+        frame_id: airplane/map
+        rate_hz: 20.0
+        model: arduplane_sitl_guidance
+        hardware_item: BlueOS Navigator + ArduPlane
+
+  boat:
+    hardware_doc: hardware/boat.md
+    composition: compositions/boat_sim.yaml
+    hardware_composition: compositions/boat_hardware.yaml
+    sensors:
+      - name: odom
+        topic: /boat0/sensor_measurements/odom
+        msg_type: nav_msgs/msg/Odometry
+        frame_id: map
+        rate_hz: 20.0
+        noise_model: surface_wave_and_current_drift
+        dropout_model: gps_multipath
+        calibration_source: systems/boat/config/topics.yaml
+        hardware_item: BlueBoat Navigator + GPS
+    actuators:
+      - name: differential_thrusters
+        topic: /boat0/cmd_vel
+        msg_type: geometry_msgs/msg/Twist
+        frame_id: boat0/base_link
+        rate_hz: 10.0
+        model: ardurover_differential_thrust
+        hardware_item: BlueBoat twin T200 thrusters
+
+  submarine:
+    hardware_doc: hardware/submarine.md
+    composition: compositions/submarine_sim.yaml
+    hardware_composition: compositions/submarine_hardware.yaml
+    sensors:
+      - name: pressure_depth
+        topic: /sub0/sensor_measurements/pressure
+        msg_type: sensor_msgs/msg/FluidPressure
+        frame_id: sub0/base_link
+        rate_hz: 20.0
+        noise_model: bar30_pressure_noise
+        dropout_model: i2c_glitch
+        calibration_source: systems/submarine/config/topics.yaml
+        hardware_item: Blue Robotics Bar30 depth sensor
+      - name: odom
+        topic: /sub0/sensor_measurements/odom
+        msg_type: nav_msgs/msg/Odometry
+        frame_id: map
+        rate_hz: 20.0
+        noise_model: underwater_current_and_drag
+        dropout_model: tether_latency
+        calibration_source: systems/submarine/config/topics.yaml
+        hardware_item: BlueROV2 Navigator ArduSub 4.7.1
+    actuators:
+      - name: vectored_thrusters
+        topic: /sub0/cmd_vel
+        msg_type: geometry_msgs/msg/Twist
+        frame_id: sub0/base_link
+        rate_hz: 10.0
+        model: ardusub_vectored_6dof
+        hardware_item: BlueROV2 Heavy 8x T200 thrusters
+
+  lunar_rover:
+    hardware_doc: hardware/lunar_rover.md
+    composition: compositions/lunar_rover_sim.yaml
+    hardware_composition: compositions/lunar_rover_hardware.yaml
+    sensors:
+      - name: odom
+        topic: /lunar_rover/odom
+        msg_type: nav_msgs/msg/Odometry
+        frame_id: lunar_map
+        rate_hz: 20.0
+        noise_model: regolith_wheel_slip
+        dropout_model: low_sun_angle_shadow
+        calibration_source: systems/lunar_rover/README.md
+        hardware_item: Lunar rover wheel encoders + IMU
+      - name: terrain_slope
+        topic: /lunar_rover/terrain/slope_deg
+        msg_type: std_msgs/msg/Float32
+        frame_id: lunar_rover/base_link
+        rate_hz: 10.0
+        noise_model: dem_slope_quantization
+        dropout_model: none
+        calibration_source: systems/lunar_rover/README.md
+        hardware_item: Space ROS terrain estimator
+    actuators:
+      - name: rover_drive
+        topic: /lunar_rover/cmd_vel
+        msg_type: geometry_msgs/msg/Twist
+        frame_id: lunar_rover/base_link
+        rate_hz: 10.0
+        model: rocker_bogie_slip_dynamics
+        hardware_item: Lunar rover drive actuators

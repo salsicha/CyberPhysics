@@ -15,6 +15,7 @@ from sensor_msgs.msg import CameraInfo, Image, JointState
 from std_msgs.msg import Float64MultiArray, String
 import zmq
 
+from cbf_safety_filter import CBFSafetyFilter
 from so101_common import (
     CAMERA_HEIGHT,
     CAMERA_WIDTH,
@@ -144,6 +145,8 @@ class SO101GrootBridge(Node):
         self.declare_parameter("image_height", 0)
         self.declare_parameter("joint_history_size", 4)
         self.declare_parameter("max_joint_step", 0.08)
+        self.declare_parameter("enable_cbf_safety_filter", False)
+        self.declare_parameter("cbf_table_clearance_m", 0.02)
         # Joint feedback that resumes after this gap (e.g. a simulator restart)
         # starts a new episode: the policy server is reset before the next
         # request so no stale queued actions are executed.
@@ -163,9 +166,19 @@ class SO101GrootBridge(Node):
         self.image_height = int(self.get_parameter("image_height").value)
         self.joint_history_size = max(1, int(self.get_parameter("joint_history_size").value))
         self.max_joint_step = float(self.get_parameter("max_joint_step").value)
+        self.enable_cbf_safety_filter = bool(self.get_parameter("enable_cbf_safety_filter").value)
+        self.cbf_table_clearance_m = float(self.get_parameter("cbf_table_clearance_m").value)
         self.episode_reset_gap_s = float(self.get_parameter("episode_reset_gap_s").value)
         self.send_ground_truth = bool(self.get_parameter("send_ground_truth").value)
         self.scenario = self._load_scenario(self.get_parameter("task_id").value)
+        self.cbf_filter = (
+            CBFSafetyFilter(
+                scenario=self.scenario or None,
+                table_clearance_m=self.cbf_table_clearance_m,
+            )
+            if self.enable_cbf_safety_filter
+            else None
+        )
 
         host = self.get_parameter("policy_host").value
         port = int(self.get_parameter("policy_port").value)
@@ -503,7 +516,10 @@ class SO101GrootBridge(Node):
         return bool(self.send_ground_truth or info.get("policy_used_ground_truth", False))
 
     def _extract_action(self, response, positions) -> np.ndarray:
-        return safe_hardware_target(self._requested_action(response), positions, self.max_joint_step)
+        target = safe_hardware_target(self._requested_action(response), positions, self.max_joint_step)
+        if getattr(self, "cbf_filter", None) is not None:
+            return self.cbf_filter.filter_command(target, positions, max_joint_step=self.max_joint_step).command
+        return target
 
     def _requested_action(self, response) -> np.ndarray:
         if isinstance(response, (list, tuple)) and response:
@@ -575,7 +591,12 @@ class SO101GrootBridge(Node):
             # snapshot, so a slow policy round-trip cannot command a step
             # larger than max_joint_step from the arm's actual position.
             requested = self._requested_action(response)
-            target = safe_hardware_target(requested, self.latest_positions.copy(), self.max_joint_step)
+            current_positions = self.latest_positions.copy()
+            target = safe_hardware_target(requested, current_positions, self.max_joint_step)
+            if getattr(self, "cbf_filter", None) is not None:
+                target = self.cbf_filter.filter_command(
+                    target, current_positions, max_joint_step=self.max_joint_step
+                ).command
             msg = Float64MultiArray()
             msg.data = target.astype(float).tolist()
             self.command_pub.publish(msg)

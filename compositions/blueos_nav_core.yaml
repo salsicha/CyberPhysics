@@ -160,6 +160,7 @@ services:
         geoid_file:=/usr/share/GeographicLib/geoids/egm96-5.pgm
         "rangefinder_topic:=${RANGEFINDER_TOPIC:-''}"
         rangefinder_timeout_s:=0.5
+        "sim_clock_topic:=${SIM_CLOCK_TOPIC:-''}"
 
   wildnav:
     ulimits:
@@ -207,10 +208,11 @@ services:
         max_search_radius_m:=${WILDNAV_MAX_SEARCH_RADIUS_M:-750.0}
         max_tiles:=${WILDNAV_MAX_TILES:-49}
         max_tile_downloads_per_cycle:=${WILDNAV_MAX_DOWNLOADS:-8}
-        match_rate_hz:=${WILDNAV_RATE_HZ:-0.2}
+        match_rate_hz:=${WILDNAV_RATE_HZ:-0.4}
         match_stop_confidence:=${WILDNAV_STOP_CONFIDENCE:-0.5}
         opencv_threads:=${WILDNAV_THREADS:-2}
         feature_backend:=${WILDNAV_FEATURE_BACKEND:-SIFT}
+        "sim_clock_topic:=${SIM_CLOCK_TOPIC:-''}"
         min_matches:=${WILDNAV_MIN_MATCHES:-16}
         min_inliers:=${WILDNAV_MIN_INLIERS:-10}
         min_inlier_ratio:=${WILDNAV_MIN_INLIER_RATIO:-0.25}

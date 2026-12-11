@@ -1,0 +1,26 @@
+[tool.pytest.ini_options]
+testpaths = ["tests", "applications/smolvla/tests"]
+# Disable global ROS 2 pytest plugins (ament_*, launch_testing, launch_ros) when
+# running unit tests on a ROS 2 developer host; no-op when absent (e.g. in CI).
+addopts = [
+    "-p", "no:ament_lint",
+    "-p", "no:ament_flake8",
+    "-p", "no:ament_pep257",
+    "-p", "no:ament_copyright",
+    "-p", "no:ament_xmllint",
+    "-p", "no:launch_testing",
+    "-p", "no:launch_ros",
+]
+
+[tool.ruff]
+extend-exclude = [
+    "applications/whereami/whereami",
+    "applications/blackfly/src",
+    "applications/vinsmono/vins_mono_ros2",
+]
+
+[tool.ruff.lint]
+select = ["E9", "F63", "F7", "F82"]
+
+[tool.ruff.lint.per-file-ignores]
+"applications/oak1/scripts/references/custom_script.py" = ["F821"]
